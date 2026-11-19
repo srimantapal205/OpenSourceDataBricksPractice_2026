@@ -1,0 +1,27 @@
+# Data Engineering Design Patterns / Reusable Pipeline Frameworks
+
+**Data Engineering Design Patterns / Reusable Pipeline Frameworks** used in enterprise Databricks projects.
+
+In real-world Azure Databricks projects, we commonly build reusable frameworks so that developers don't need to write separate pipelines for every source system, table, or business requirement.
+
+There are approximately **15 important framework patterns** worth understanding.
+
+## **1. Types of Data Engineering frameworks**
+
+| #  | Framework                      | What it does                                               | Importance |
+| -- | ------------------------------ | ---------------------------------------------------------- | ---------- |
+| 1  | Metadata-Driven Framework      | Controls pipelines using configuration and metadata tables | Critical   |
+| 2  | Parameter-Driven Framework     | Controls pipeline execution using parameters               | High       |
+| 3  | Configuration-Driven Framework | Uses JSON, YAML or database configurations                 | High       |
+| 4  | Template-Driven Framework      | Reuses predefined pipeline templates                       | High       |
+| 5  | Dynamic Pipeline Framework     | Dynamically processes multiple tables and sources          | Critical   |
+| 6  | Incremental Load Framework     | Loads only new or modified records                         | Critical   |
+| 7  | Full Load Framework            | Loads complete datasets                                    | High       |
+| 8  | CDC Framework                  | Captures inserts, updates and deletes                      | Critical   |
+| 9  | SCD Framework                  | Maintains historical dimension changes (Types 1, 2, 3)     | Critical   |
+| 10 | Data Quality Framework         | Applies reusable validation rules                          | Critical   |
+| 11 | Error Handling Framework       | Handles failures, retries and rejected records             | High       |
+| 12 | Audit Framework                | Tracks pipeline execution and data processing metrics      | Critical   |
+| 13 | Schema Evolution Framework     | Handles source schema changes                              | High       |
+| 14 | Reconciliation Framework       | Compares source and target data                            | High       |
+| 15 | Event-Driven Framework         | Triggers processing based on events or incoming files      | High       |
