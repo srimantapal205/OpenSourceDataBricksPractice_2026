@@ -19,7 +19,7 @@ from typing import Any, Optional
 import geonamescache
 import requests
 from cachetools import TTLCache
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, request
 
 
 APP_NAME = os.environ.get("DATABRICKS_APP_NAME", "weather-app")
@@ -227,7 +227,7 @@ def shape_observation_response(city: dict[str, Any], obs: dict[str, Any]) -> dic
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return app.send_static_file("build/index.html")
 
 
 @app.route("/api/weather/conditions")
