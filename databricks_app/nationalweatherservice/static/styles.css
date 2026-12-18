@@ -2,8 +2,8 @@
 :root {
   --text: #f4f8fc;
   --muted: #d3e0eb;
-  --surface-text: #142d42;
-  --surface-muted: #4a6276;
+  --surface-text: #f4f8fc;
+  --surface-muted: #d3e0eb;
   --accent: #ff5f46;
   --accent-dark: #d6422d;
   --accent-soft: #fff0eb;
@@ -72,7 +72,7 @@ body {
   align-items: center;
   gap: 8px;
   margin: 0 0 10px;
-  color: var(--accent-dark);
+  color: #ffd2c9;
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -107,9 +107,9 @@ h1 {
   border-radius: 24px;
   padding: clamp(20px, 4vw, 32px);
   background:
-    linear-gradient(135deg, rgba(239, 248, 255, 0.74), rgba(188, 218, 239, 0.58));
+    linear-gradient(135deg, rgba(14, 43, 67, 0.54), rgba(10, 34, 56, 0.4));
   color: var(--surface-text);
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.56);
   -webkit-backdrop-filter: blur(24px) saturate(150%);
   backdrop-filter: blur(24px) saturate(150%);
 }
@@ -117,7 +117,7 @@ h1 {
 .lookup label {
   display: block;
   margin-bottom: 11px;
-  color: #203d55;
+  color: #f4f8fc;
   font-size: 0.95rem;
   font-weight: 800;
 }
@@ -177,8 +177,9 @@ button:focus-visible {
 }
 
 button:disabled {
-  background: rgba(31, 56, 75, 0.16);
-  color: rgba(23, 47, 67, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.62);
   cursor: not-allowed;
   box-shadow: none;
 }
@@ -195,26 +196,26 @@ button:disabled {
 
 .examples button {
   padding: 5px 10px;
-  border: 1px solid rgba(49, 86, 113, 0.2);
+  border: 1px solid rgba(236, 247, 255, 0.32);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.58);
+  background: rgba(235, 246, 255, 0.13);
   box-shadow: none;
-  color: #21435d;
+  color: #f4f8fc;
   font-size: 0.82rem;
   font-weight: 600;
   transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
 .examples button:hover:not(:disabled) {
-  border-color: rgba(36, 104, 148, 0.42);
-  background: rgba(232, 246, 255, 0.84);
-  color: #174e70;
+  border-color: rgba(236, 247, 255, 0.55);
+  background: rgba(235, 246, 255, 0.25);
+  color: #ffffff;
   transform: translateY(-1px);
 }
 
 .examples button:disabled {
-  background: rgba(255, 255, 255, 0.32);
-  color: #718393;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(244, 248, 252, 0.58);
 }
 
 .result {
@@ -235,8 +236,8 @@ button:disabled {
   width: 104px;
   height: 104px;
   flex: 0 0 auto;
-  background: rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.42);
   border-radius: 22px;
   box-shadow: 0 8px 22px rgba(16, 43, 65, 0.12);
 }
@@ -267,11 +268,11 @@ button:disabled {
 }
 
 .metrics span {
-  border: 1px solid rgba(49, 86, 113, 0.18);
+  border: 1px solid rgba(236, 247, 255, 0.28);
   border-radius: 999px;
   padding: 8px 11px;
-  color: #29485f;
-  background: rgba(255, 255, 255, 0.52);
+  color: #f0f6fb;
+  background: rgba(235, 246, 255, 0.12);
   font-size: 0.88rem;
 }
 
@@ -282,12 +283,12 @@ button:disabled {
 }
 
 .error {
-  border-color: rgba(183, 62, 48, 0.28);
-  background: linear-gradient(135deg, rgba(255, 245, 242, 0.92), rgba(255, 232, 226, 0.84));
+  border-color: rgba(255, 168, 155, 0.38);
+  background: linear-gradient(135deg, rgba(91, 43, 47, 0.76), rgba(63, 31, 41, 0.66));
 }
 
 .error .status-message {
-  color: #a83224;
+  color: #ffe4df;
   font-weight: 700;
 }
 
@@ -305,7 +306,7 @@ button:disabled {
 
 .updated-at {
   margin: 16px 0 0;
-  color: #52697c;
+  color: #c4d6e4;
   font-size: 0.8rem;
 }
 
