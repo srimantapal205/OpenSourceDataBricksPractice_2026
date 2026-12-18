@@ -1,5 +1,5 @@
 command:
   - gunicorn
-  - app_logging:app
+  - backend.app_logging:app
   - --bind
   - 0.0.0.0:$DATABRICKS_APP_PORT
