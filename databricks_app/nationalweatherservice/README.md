@@ -5,9 +5,9 @@ A minimal Databricks App that displays forecast periods from the National Weathe
 ## Run locally
 
 ```bash
-python app.py
+python weather.py
 ```
 
 ## Deploy
 
-Use `databricks_app` as the Git source-code path (no leading slash). The app reads its port from `DATABRICKS_APP_PORT`.
+Use `databricks_app/nationalweatherservice` as the Git source-code path (no leading slash). The app reads its port from `DATABRICKS_APP_PORT`.
