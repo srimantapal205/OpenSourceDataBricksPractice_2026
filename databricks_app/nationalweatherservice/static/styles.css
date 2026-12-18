@@ -1,14 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800;900&display=swap');
 :root {
-  --bg: #f5f7fa;
-  --panel: #ffffff;
-  --text: #172b3a;
-  --muted: #607181;
+  --text: #f4f8fc;
+  --muted: #d3e0eb;
   --accent: #ff5f46;
   --accent-dark: #d6422d;
   --accent-soft: #fff0eb;
-  --border: #e3e9ee;
-  --shadow: 0 24px 70px rgba(30, 50, 67, 0.09);
+  --border: rgba(231, 244, 255, 0.34);
+  --shadow: 0 24px 70px rgba(1, 13, 30, 0.25);
 }
 
 * {
@@ -21,10 +19,13 @@ body {
   min-height: 100vh;
   color: var(--text);
   font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  min-height: 100%;
-  background:
-    radial-gradient(ellipse at 82% 4%, rgba(255, 95, 70, 0.1), transparent 30rem),
-    linear-gradient(150deg, #f8fafc, var(--bg) 70%);
+  background-color: #12283c;
+  background-image:
+    linear-gradient(135deg, rgba(7, 24, 46, 0.76), rgba(9, 43, 69, 0.5) 52%, rgba(5, 23, 45, 0.72)),
+    url("../frontend/imges/bg.png");
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
 }
 
 .page {
@@ -54,10 +55,14 @@ body {
 }
 
 .brand-text {
-  color: var(--muted);
+  color: #f4f8fc;
   font-size: 0.88rem;
   font-weight: 700;
   letter-spacing: 0.015em;
+}
+
+.hero .eyebrow {
+  color: #ffd2c9;
 }
 
 .eyebrow {
@@ -87,17 +92,20 @@ h1 {
 .lede {
   max-width: 600px;
   margin: 16px 0 0;
-  color: var(--muted);
+  color: #e1ebf3;
   font-size: 1.05rem;
   line-height: 1.65;
 }
 
 .card {
-  border: 1px solid var(--border);
+  border: 1px solid rgba(241, 249, 255, 0.46);
   border-radius: 20px;
   padding: clamp(20px, 4vw, 32px);
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(220, 237, 250, 0.84);
+  color: #142d42;
   box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
 .lookup label {
@@ -165,17 +173,17 @@ button:disabled {
   align-items: center;
   gap: 8px;
   margin-top: 16px;
-  color: var(--muted);
+  color: #4a6072;
   font-size: 0.85rem;
 }
 
 .examples button {
   padding: 5px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(62, 91, 113, 0.2);
   border-radius: 999px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.68);
   box-shadow: none;
-  color: var(--text);
+  color: #18344b;
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -236,17 +244,17 @@ button:disabled {
 }
 
 .metrics span {
-  border: 1px solid var(--border);
+  border: 1px solid rgba(62, 91, 113, 0.2);
   border-radius: 999px;
   padding: 8px 11px;
-  color: #425667;
-  background: #f9fbfc;
+  color: #304b60;
+  background: rgba(255, 255, 255, 0.56);
   font-size: 0.88rem;
 }
 
 .status-message {
   margin: 0;
-  color: var(--muted);
+  color: #425b70;
   line-height: 1.55;
 }
 
@@ -274,26 +282,26 @@ button:disabled {
 
 .updated-at {
   margin: 16px 0 0;
-  color: var(--muted);
+  color: #52697c;
   font-size: 0.8rem;
 }
 
 .footnote {
   margin-top: 26px;
   text-align: center;
-  color: var(--muted);
+  color: #e1ebf3;
   font-size: 0.8rem;
   line-height: 1.7;
 }
 
 .footnote a {
-  color: var(--muted);
-  text-decoration-color: #aeb9c2;
+  color: #f4f8fc;
+  text-decoration-color: rgba(244, 248, 252, 0.6);
   text-underline-offset: 3px;
 }
 
 .footnote a:hover {
-  color: var(--text);
+  color: #ffffff;
 }
 
 @keyframes spin {
@@ -301,6 +309,10 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
+  body {
+    background-attachment: scroll;
+  }
+
   .page {
     width: min(100% - 28px, 560px);
     padding-top: 26px;
