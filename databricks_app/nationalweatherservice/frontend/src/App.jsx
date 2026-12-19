@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const EXAMPLE_CITIES = ["Boston", "Seattle", "Miami"];
 
@@ -19,7 +19,8 @@ function WeatherCard({ weather }) {
   const windUnit = weather.wind_unit || "";
   const observedAt = formatObservationTime(weather.observed_at);
   const metrics = [
-    weather.feels_like != null && `Feels like ${weather.feels_like}${temperatureUnit}`,
+    weather.feels_like != null &&
+      `Feels like ${weather.feels_like}${temperatureUnit}${weather.feels_like_celsius != null ? ` || ${weather.feels_like_celsius}°C` : ""}`,
     weather.humidity != null && `Humidity ${weather.humidity}%`,
     weather.wind_speed != null &&
       `Wind ${weather.wind_speed} ${windUnit}${weather.wind_direction ? ` ${weather.wind_direction}` : ""}`,
@@ -40,8 +41,15 @@ function WeatherCard({ weather }) {
           <h2 className="location">{weather.location}</h2>
           {weather.temperature != null && (
             <div className="temperature">
-              {weather.temperature}
-              {temperatureUnit}
+              <span>
+                {weather.temperature}
+                {temperatureUnit}
+              </span>
+              {weather.temperature_celsius != null && (
+                <span className="temperature-secondary">
+                  || {weather.temperature_celsius}°C
+                </span>
+              )}
             </div>
           )}
           {weather.condition && <p className="condition">{weather.condition}</p>}
@@ -64,6 +72,47 @@ export default function App() {
   const [weather, setWeather] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [citySuggestions, setCitySuggestions] = useState([]);
+  const [suggestionError, setSuggestionError] = useState("");
+
+  useEffect(() => {
+    const query = city.trim();
+    if (loading || query.length < 2 || /,\s*[a-z]{2}$/i.test(query)) {
+      setCitySuggestions([]);
+      setSuggestionError("");
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `/api/weather/cities?q=${encodeURIComponent(query)}`,
+          { signal: controller.signal },
+        );
+        if (!response.ok) {
+          throw new Error(`City suggestions request failed with ${response.status}.`);
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data.suggestions)) {
+          throw new Error("City suggestions response has an invalid format.");
+        }
+        setCitySuggestions(data.suggestions);
+        setSuggestionError("");
+      } catch (requestError) {
+        if (requestError.name === "AbortError") return;
+        console.error("City suggestions request failed.", requestError);
+        setCitySuggestions([]);
+        setSuggestionError("City suggestions are unavailable. You can still search.");
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [city, loading]);
 
   async function lookupCity(cityName) {
     const query = cityName.trim();
@@ -113,9 +162,9 @@ export default function App() {
 
   return (
     <main className="page">
-      <header className="hero">
-        <p className="eyebrow">Local conditions, made clear</p>
+      <header className="hero">      
         <h1>Weather Bricks</h1>
+        <p className="eyebrow">Local conditions, made clear</p>
         <p className="lede">
           Get current conditions for cities across the United States, powered by
           the National Weather Service.
@@ -130,6 +179,7 @@ export default function App() {
               id="city"
               name="city"
               type="search"
+              list="city-suggestions"
               autoComplete="address-level2"
               placeholder="Try Boston, Seattle, or Miami"
               value={city}
@@ -137,10 +187,20 @@ export default function App() {
               required
               disabled={loading}
             />
+            <datalist id="city-suggestions">
+              {citySuggestions.map((suggestion) => (
+                <option key={suggestion.label} value={suggestion.label} />
+              ))}
+            </datalist>
             <button type="submit" disabled={loading || !city.trim()}>
               {loading ? "Checking..." : "Get conditions"}
             </button>
           </div>
+          {suggestionError && (
+            <p className="suggestion-error" role="status">
+              {suggestionError}
+            </p>
+          )}
         </form>
         <div className="examples" aria-label="Example cities">
           <span>Popular:</span>

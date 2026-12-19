@@ -122,6 +122,12 @@ h1 {
   font-weight: 800;
 }
 
+.suggestion-error {
+  margin: 8px 0 0;
+  color: #ffd2c9;
+  font-size: 0.85rem;
+}
+
 .lookup-row {
   display: flex;
   gap: 10px;
@@ -247,12 +253,23 @@ button:disabled {
 }
 
 .temperature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.18em;
   font-size: clamp(3.5rem, 10vw, 5rem);
   font-weight: 900;
   line-height: 1;
   margin-top: 14px;
   color: var(--surface-text);
   letter-spacing: -0.07em;
+}
+
+.temperature-secondary {
+  font-size: 0.36em;
+  font-weight: 700;
+  letter-spacing: normal;
+  white-space: nowrap;
 }
 
 .condition {
