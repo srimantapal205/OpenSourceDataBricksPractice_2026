@@ -19,7 +19,8 @@ function WeatherCard({ weather }) {
   const windUnit = weather.wind_unit || "";
   const observedAt = formatObservationTime(weather.observed_at);
   const metrics = [
-    weather.feels_like != null && `Feels like ${weather.feels_like}${temperatureUnit}`,
+    weather.feels_like != null &&
+      `Feels like ${weather.feels_like}${temperatureUnit}${weather.feels_like_celsius != null ? ` || ${weather.feels_like_celsius}°C` : ""}`,
     weather.humidity != null && `Humidity ${weather.humidity}%`,
     weather.wind_speed != null &&
       `Wind ${weather.wind_speed} ${windUnit}${weather.wind_direction ? ` ${weather.wind_direction}` : ""}`,
@@ -40,8 +41,15 @@ function WeatherCard({ weather }) {
           <h2 className="location">{weather.location}</h2>
           {weather.temperature != null && (
             <div className="temperature">
-              {weather.temperature}
-              {temperatureUnit}
+              <span>
+                {weather.temperature}
+                {temperatureUnit}
+              </span>
+              {weather.temperature_celsius != null && (
+                <span className="temperature-secondary">
+                  || {weather.temperature_celsius}°C
+                </span>
+              )}
             </div>
           )}
           {weather.condition && <p className="condition">{weather.condition}</p>}
