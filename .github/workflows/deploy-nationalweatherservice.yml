@@ -1,0 +1,29 @@
+name: Deploy National Weather Service Databricks App
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deployments of the same app at the same time;
+# queue them instead of cancelling, so no push is silently skipped.
+concurrency:
+  group: deploy-nationalweatherservice
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Databricks App
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy app to Databricks
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          APP_NAME: nationalweatherservice
+          BRANCH: main
+          SOURCE_CODE_PATH: databricks_app/nationalweatherservice
+        run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
