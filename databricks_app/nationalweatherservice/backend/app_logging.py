@@ -96,8 +96,16 @@ def degrees_to_compass(degrees: Optional[float]) -> Optional[str]:
     return _COMPASS_POINTS[int((degrees + 11.25) % 360 / 22.5)]
 
 def geocode_us_city(query: str) -> dict[str, Any]:
-    key = query.strip().lower()
+    city_query, separator, state_query = query.strip().rpartition(",")
+    key = (city_query if separator else query).strip().lower()
     matches = _US_CITIES_BY_NAME.get(key) or _US_CITIES_BY_ALTNAME.get(key) or []
+    if separator:
+        state = state_query.strip().lower()
+        matches = [
+            city
+            for city in matches
+            if (city.get("admin1code") or "").lower() == state
+        ]
     if not matches:
         raise LookupError(
             f"No US city found matching '{query}'. NWS only covers US locations."
@@ -117,6 +125,7 @@ def geocode_us_city(query: str) -> dict[str, Any]:
         best["population"],
     )
     return resolved
+
 
 def get_stations(lat: float, lon: float) -> list[str]:
     key = (round(lat, 4), round(lon, 4))
@@ -227,6 +236,41 @@ def shape_observation_response(city: dict[str, Any], obs: dict[str, Any]) -> dic
 def index():
     logger.info("index requested")
     return app.send_static_file("build/index.html")
+
+
+@app.route("/api/weather/cities")
+def city_suggestions():
+    query = request.args.get("q", "").strip().lower()
+    if len(query) < 2:
+        return jsonify({"suggestions": []})
+
+    matches = [
+        city
+        for name, cities in _US_CITIES_BY_NAME.items()
+        if name.startswith(query)
+        for city in cities
+    ]
+    matches.sort(
+        key=lambda city: (
+            -city["population"],
+            city["name"].lower(),
+            (city.get("admin1code") or "").lower(),
+        )
+    )
+
+    suggestions = []
+    seen = set()
+    for city in matches:
+        state = city.get("admin1code") or ""
+        label = f"{city['name']}, {state}" if state else city["name"]
+        if label in seen:
+            continue
+        seen.add(label)
+        suggestions.append({"label": label})
+        if len(suggestions) == 8:
+            break
+
+    return jsonify({"suggestions": suggestions})
 
 
 @app.route("/api/weather/conditions")

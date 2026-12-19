@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const EXAMPLE_CITIES = ["Boston", "Seattle", "Miami"];
 
@@ -72,6 +72,47 @@ export default function App() {
   const [weather, setWeather] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [citySuggestions, setCitySuggestions] = useState([]);
+  const [suggestionError, setSuggestionError] = useState("");
+
+  useEffect(() => {
+    const query = city.trim();
+    if (loading || query.length < 2 || /,\s*[a-z]{2}$/i.test(query)) {
+      setCitySuggestions([]);
+      setSuggestionError("");
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `/api/weather/cities?q=${encodeURIComponent(query)}`,
+          { signal: controller.signal },
+        );
+        if (!response.ok) {
+          throw new Error(`City suggestions request failed with ${response.status}.`);
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data.suggestions)) {
+          throw new Error("City suggestions response has an invalid format.");
+        }
+        setCitySuggestions(data.suggestions);
+        setSuggestionError("");
+      } catch (requestError) {
+        if (requestError.name === "AbortError") return;
+        console.error("City suggestions request failed.", requestError);
+        setCitySuggestions([]);
+        setSuggestionError("City suggestions are unavailable. You can still search.");
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [city, loading]);
 
   async function lookupCity(cityName) {
     const query = cityName.trim();
@@ -138,6 +179,7 @@ export default function App() {
               id="city"
               name="city"
               type="search"
+              list="city-suggestions"
               autoComplete="address-level2"
               placeholder="Try Boston, Seattle, or Miami"
               value={city}
@@ -145,10 +187,20 @@ export default function App() {
               required
               disabled={loading}
             />
+            <datalist id="city-suggestions">
+              {citySuggestions.map((suggestion) => (
+                <option key={suggestion.label} value={suggestion.label} />
+              ))}
+            </datalist>
             <button type="submit" disabled={loading || !city.trim()}>
               {loading ? "Checking..." : "Get conditions"}
             </button>
           </div>
+          {suggestionError && (
+            <p className="suggestion-error" role="status">
+              {suggestionError}
+            </p>
+          )}
         </form>
         <div className="examples" aria-label="Example cities">
           <span>Popular:</span>

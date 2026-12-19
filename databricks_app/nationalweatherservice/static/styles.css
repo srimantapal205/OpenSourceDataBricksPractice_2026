@@ -122,6 +122,12 @@ h1 {
   font-weight: 800;
 }
 
+.suggestion-error {
+  margin: 8px 0 0;
+  color: #ffd2c9;
+  font-size: 0.85rem;
+}
+
 .lookup-row {
   display: flex;
   gap: 10px;
