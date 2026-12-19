@@ -113,13 +113,9 @@ export default function App() {
 
   return (
     <main className="page">
-      <header className="hero">
-        <div className="brand-row">
-          <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-text">Databricks Academy</span>
-        </div>
-        <p className="eyebrow">Local conditions, made clear</p>
+      <header className="hero">      
         <h1>Weather Bricks</h1>
+        <p className="eyebrow">Local conditions, made clear</p>
         <p className="lede">
           Get current conditions for cities across the United States, powered by
           the National Weather Service.
