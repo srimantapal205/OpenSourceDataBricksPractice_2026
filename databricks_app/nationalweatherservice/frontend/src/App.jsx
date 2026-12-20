@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import WeatherHeader from "./WeatherHeader.jsx";
 
 const EXAMPLE_CITIES = ["Boston", "Seattle", "Miami"];
 
@@ -162,8 +163,8 @@ export default function App() {
 
   return (
     <main className="page">
-      <header className="hero">      
-        <h1>Weather Bricks</h1>
+      <header className="hero">
+        <WeatherHeader />
         <p className="eyebrow">Local conditions, made clear</p>
         <p className="lede">
           Get current conditions for cities across the United States, powered by

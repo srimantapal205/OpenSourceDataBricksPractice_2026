@@ -40,6 +40,24 @@ body {
   padding: 24px 4px 30px;
 }
 
+.hero-heading {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 30px;
+  text-align: right;
+}
+
+.live-clock {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: #d3e0eb;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .brand-row {
   display: flex;
   align-items: center;
