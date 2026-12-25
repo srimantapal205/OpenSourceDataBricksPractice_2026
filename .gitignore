@@ -216,3 +216,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# National Weather Service app: the compiled frontend in static/build must be
+# tracked in Git — this workspace deploys Databricks Apps from the Git source,
+# and line 11's 'build/' pattern would otherwise exclude it.
+!databricks_app/nationalweatherservice/static/build/
+!databricks_app/nationalweatherservice/static/build/**
