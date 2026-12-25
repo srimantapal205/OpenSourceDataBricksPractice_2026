@@ -19,7 +19,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Deploy app to Databricks
         env:
@@ -38,7 +38,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Runs only once both INT secrets exist; otherwise the next step prints
       # a notice and the job ends green, so the Dev deploy is never blocked.
