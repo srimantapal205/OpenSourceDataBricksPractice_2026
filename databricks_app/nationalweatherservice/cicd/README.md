@@ -16,16 +16,14 @@ to the `main` branch of `OpenSourceDataBricksPractice_2026`.
 
 ## One-time setup (required)
 
-The workflow needs credentials to reach Databricks. Add the following
-**repository
-secrets** in GitHub (Settings → Secrets and variables → Actions → New repository secret):
+Credentials live in GitHub **environments** (Settings → Environments → Dev / INT),
+not repository-level secrets. Each job declares its environment, so the same
+names resolve per workspace:
 
-| Secret                  | Value                                                                 |
-| ----------------------- | --------------------------------------------------------------------- |
-| `DATABRICKS_HOST`       | Workspace URL, e.g. `https://adb-123.45.azuredatabricks.net`           |
-| `DATABRICKS_TOKEN`      | Databricks PAT or OAuth service-principal token (see below)           |
-| `DATABRICKS_INT_HOST`   | INT workspace URL: `https://dbc-e58a1152-f5bc.cloud.databricks.com`   |
-| `DATABRICKS_INT_TOKEN`  | PAT or service-principal token created in the **INT workspace** (below) |
+| Environment | Variable (plain)                                       | Secret (protected)                                       |
+| ----------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| `Dev`       | `DATABRICKS_HOST` = Dev workspace URL                   | `DATABRICKS_TOKEN` = Databricks PAT or OAuth SP token     |
+| `INT`       | `DATABRICKS_HOST` = `https://dbc-e58a1152-f5bc.cloud.databricks.com` | `DATABRICKS_TOKEN` = PAT created in the **INT workspace** |
 
 For `DATABRICKS_TOKEN`, the token's owner (you or a service principal) must be
 able to deploy this app — grant the app's **CAN MANAGE** permission to that
@@ -53,12 +51,36 @@ A second job, `deploy-int`, deploys the same Git source to the
 `nationalweatherservice` app in the INT workspace
 (`https://dbc-e58a1152-f5bc.cloud.databricks.com`) on every push to `main`.
 
-- It uses the `DATABRICKS_INT_HOST` and `DATABRICKS_INT_TOKEN` secrets.
+- It reads the `INT` environment's `DATABRICKS_HOST` variable and
+  `DATABRICKS_TOKEN` secret (same names as Dev).
 - The INT token's owner must have **CAN MANAGE** on the `nationalweatherservice`
   app in the INT workspace (its creator does — grant it to a service principal
   otherwise).
-- Until both INT secrets are set, the job skips with a notice and stays green;
-  the Dev deploy is never blocked by INT configuration.
+- `deploy-int` has `needs: deploy`, so it starts only after the Dev deploy
+  succeeds; the `INT` environment's required-reviewer rule then holds the job
+  until someone approves it on the run page (Review deployments).
+- Until the INT environment provides both values, the job skips with a notice
+  and stays green; the Dev deploy is never blocked by INT configuration.
+
+## Notifications when INT awaits approval
+
+After the Dev deploy succeeds (exactly while the INT job waits for reviewer
+approval), the `deploy` job sends a Slack message and an SMTP email. Both
+channels are optional, configured with secrets in the `Dev` environment, and
+each self-skips when its secrets are absent:
+
+| Secret                | Purpose                                                       |
+| --------------------- | ------------------------------------------------------------- |
+| `SLACK_WEBHOOK_URL`   | Slack Incoming Webhook URL (Slack → Apps → Incoming Webhooks) |
+| `MAIL_SERVER_ADDRESS` | SMTP host, e.g. `smtp.gmail.com`                              |
+| `MAIL_SERVER_PORT`    | SMTP port, e.g. `465` (TLS) or `587` (STARTTLS)               |
+| `MAIL_USERNAME`       | SMTP username (the sending mailbox)                           |
+| `MAIL_PASSWORD`       | SMTP password / app password                                  |
+| `MAIL_TO`             | Recipient address                                             |
+| `MAIL_FROM`           | Optional sender address (falls back to `MAIL_USERNAME`)       |
+
+Notification steps run with `continue-on-error`, so an outage in either
+channel can never fail the deployment itself.
 
 ## Notes
 

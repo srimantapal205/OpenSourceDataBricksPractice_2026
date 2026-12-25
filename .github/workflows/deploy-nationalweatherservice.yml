@@ -21,6 +21,17 @@ jobs:
     concurrency:
       group: deploy-nationalweatherservice-dev
       cancel-in-progress: false
+    # Optional notification credentials, stored in the 'Dev' environment.
+    # Mapped at job level because step-level `if:` conditions can only read
+    # workflow/job-level env, not a step's own env.
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      MAIL_SERVER_ADDRESS: ${{ secrets.MAIL_SERVER_ADDRESS }}
+      MAIL_SERVER_PORT: ${{ secrets.MAIL_SERVER_PORT }}
+      MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+      MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+      MAIL_TO: ${{ secrets.MAIL_TO }}
+      MAIL_FROM: ${{ secrets.MAIL_FROM }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -33,6 +44,38 @@ jobs:
           BRANCH: main
           SOURCE_CODE_PATH: databricks_app/nationalweatherservice
         run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
+
+      # These run only when the Dev deploy succeeded, i.e. exactly while the
+      # INT job (needs: deploy) sits waiting for reviewer approval. Each
+      # channel self-skips when its secrets are missing; continue-on-error
+      # keeps a notification outage from failing the deployment job.
+      - name: Slack notice (INT awaiting approval)
+        if: ${{ env.SLACK_WEBHOOK_URL != '' }}
+        continue-on-error: true
+        run: |
+          payload=$(printf '{"text":"NWS app: Dev deploy succeeded - INT deploy is AWAITING APPROVAL.\\nApprove: %s\\nCommit: %s on main"}' \
+            "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            "${GITHUB_SHA:0:7}")
+          curl -sS --max-time 15 -X POST -H 'Content-type: application/json' \
+            --data "$payload" "$SLACK_WEBHOOK_URL"
+
+      - name: Email notice (INT awaiting approval)
+        if: ${{ env.MAIL_SERVER_ADDRESS != '' && env.MAIL_USERNAME != '' && env.MAIL_PASSWORD != '' && env.MAIL_TO != '' }}
+        continue-on-error: true
+        uses: dawidd6/action-send-mail@v4
+        with:
+          server_address: ${{ secrets.MAIL_SERVER_ADDRESS }}
+          server_port: ${{ secrets.MAIL_SERVER_PORT }}
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          subject: "NWS app - INT deploy awaiting approval (run ${{ github.run_id }})"
+          to: ${{ secrets.MAIL_TO }}
+          from: ${{ secrets.MAIL_FROM || secrets.MAIL_USERNAME }}
+          body: |
+            Dev deploy succeeded; the INT deploy is waiting for approval.
+
+            Approve: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Commit: ${{ github.sha }} on main
 
   # Credentials for INT live in the GitHub 'INT' environment under the SAME
   # names as Dev: variable DATABRICKS_HOST (INT workspace URL) + secret
