@@ -30,12 +30,18 @@ jobs:
           SOURCE_CODE_PATH: databricks_app/nationalweatherservice
         run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
 
+  # The `secrets` context is NOT allowed in step-level `if:` conditions, so the
+  # INT secrets are mapped to job-level env vars and the `if:` checks test the
+  # `env` context (which IS allowed there) for empty values.
   deploy-int:
     name: Deploy Databricks App (INT)
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-nationalweatherservice-int
       cancel-in-progress: false
+    env:
+      DATABRICKS_INT_HOST: ${{ secrets.DATABRICKS_INT_HOST }}
+      DATABRICKS_INT_TOKEN: ${{ secrets.DATABRICKS_INT_TOKEN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -43,15 +49,15 @@ jobs:
       # Runs only once both INT secrets exist; otherwise the next step prints
       # a notice and the job ends green, so the Dev deploy is never blocked.
       - name: Deploy app to INT workspace
-        if: ${{ secrets.DATABRICKS_INT_HOST != '' && secrets.DATABRICKS_INT_TOKEN != '' }}
+        if: ${{ env.DATABRICKS_INT_HOST != '' && env.DATABRICKS_INT_TOKEN != '' }}
         env:
-          DATABRICKS_HOST: ${{ secrets.DATABRICKS_INT_HOST }}
-          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_INT_TOKEN }}
+          DATABRICKS_HOST: ${{ env.DATABRICKS_INT_HOST }}
+          DATABRICKS_TOKEN: ${{ env.DATABRICKS_INT_TOKEN }}
           APP_NAME: nationalweatherservice
           BRANCH: main
           SOURCE_CODE_PATH: databricks_app/nationalweatherservice
         run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
 
       - name: Skip notice (INT secrets unset)
-        if: ${{ secrets.DATABRICKS_INT_HOST == '' || secrets.DATABRICKS_INT_TOKEN == '' }}
+        if: ${{ env.DATABRICKS_INT_HOST == '' || env.DATABRICKS_INT_TOKEN == '' }}
         run: echo "::notice::Skipping INT deploy — add repository secrets DATABRICKS_INT_HOST and DATABRICKS_INT_TOKEN to enable it."
