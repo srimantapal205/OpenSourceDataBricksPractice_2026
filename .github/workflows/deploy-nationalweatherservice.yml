@@ -42,6 +42,10 @@ jobs:
   deploy-int:
     name: Deploy Databricks App (INT)
     runs-on: ubuntu-latest
+    # Start INT only after the Dev deploy finishes (and only if it succeeded).
+    # The INT GitHub environment requires manual approval, so the job waits
+    # for a deployment review before its steps run.
+    needs: deploy
     environment: INT
     concurrency:
       group: deploy-nationalweatherservice-int
