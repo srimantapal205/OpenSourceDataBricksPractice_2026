@@ -16,13 +16,16 @@ to the `main` branch of `OpenSourceDataBricksPractice_2026`.
 
 ## One-time setup (required)
 
-The workflow needs credentials to reach Databricks. Add two **repository
+The workflow needs credentials to reach Databricks. Add the following
+**repository
 secrets** in GitHub (Settings → Secrets and variables → Actions → New repository secret):
 
-| Secret            | Value                                                                 |
-| ----------------- | --------------------------------------------------------------------- |
-| `DATABRICKS_HOST` | Workspace URL, e.g. `https://adb-123.45.azuredatabricks.net`           |
-| `DATABRICKS_TOKEN`| Databricks PAT or OAuth service-principal token (see below)           |
+| Secret                  | Value                                                                 |
+| ----------------------- | --------------------------------------------------------------------- |
+| `DATABRICKS_HOST`       | Workspace URL, e.g. `https://adb-123.45.azuredatabricks.net`           |
+| `DATABRICKS_TOKEN`      | Databricks PAT or OAuth service-principal token (see below)           |
+| `DATABRICKS_INT_HOST`   | INT workspace URL: `https://dbc-e58a1152-f5bc.cloud.databricks.com`   |
+| `DATABRICKS_INT_TOKEN`  | PAT or service-principal token created in the **INT workspace** (below) |
 
 For `DATABRICKS_TOKEN`, the token's owner (you or a service principal) must be
 able to deploy this app — grant the app's **CAN MANAGE** permission to that
@@ -43,6 +46,19 @@ A service principal is recommended over a personal token:
   → Run workflow.
 - Deploy a different branch locally: `BRANCH=mybranch bash databricks_app/nationalweatherservice/cicd/deploy_app.sh`
   (with `DATABRICKS_HOST` and `DATABRICKS_TOKEN` exported).
+
+## INT workspace deploy
+
+A second job, `deploy-int`, deploys the same Git source to the
+`nationalweatherservice` app in the INT workspace
+(`https://dbc-e58a1152-f5bc.cloud.databricks.com`) on every push to `main`.
+
+- It uses the `DATABRICKS_INT_HOST` and `DATABRICKS_INT_TOKEN` secrets.
+- The INT token's owner must have **CAN MANAGE** on the `nationalweatherservice`
+  app in the INT workspace (its creator does — grant it to a service principal
+  otherwise).
+- Until both INT secrets are set, the job skips with a notice and stays green;
+  the Dev deploy is never blocked by INT configuration.
 
 ## Notes
 

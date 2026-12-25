@@ -5,16 +5,18 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Never run two deployments of the same app at the same time;
-# queue them instead of cancelling, so no push is silently skipped.
-concurrency:
-  group: deploy-nationalweatherservice
-  cancel-in-progress: false
+# Never run two deployments of the same app in the same workspace at the same
+# time; queue them instead of cancelling, so no push is silently skipped.
+# Dev and INT are separate apps in separate workspaces, so each job below
+# carries its own concurrency group.
 
 jobs:
   deploy:
-    name: Deploy Databricks App
+    name: Deploy Databricks App (Dev)
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-nationalweatherservice-dev
+      cancel-in-progress: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,3 +29,29 @@ jobs:
           BRANCH: main
           SOURCE_CODE_PATH: databricks_app/nationalweatherservice
         run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
+
+  deploy-int:
+    name: Deploy Databricks App (INT)
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-nationalweatherservice-int
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Runs only once both INT secrets exist; otherwise the next step prints
+      # a notice and the job ends green, so the Dev deploy is never blocked.
+      - name: Deploy app to INT workspace
+        if: ${{ secrets.DATABRICKS_INT_HOST != '' && secrets.DATABRICKS_INT_TOKEN != '' }}
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_INT_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_INT_TOKEN }}
+          APP_NAME: nationalweatherservice
+          BRANCH: main
+          SOURCE_CODE_PATH: databricks_app/nationalweatherservice
+        run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
+
+      - name: Skip notice (INT secrets unset)
+        if: ${{ secrets.DATABRICKS_INT_HOST == '' || secrets.DATABRICKS_INT_TOKEN == '' }}
+        run: echo "::notice::Skipping INT deploy — add repository secrets DATABRICKS_INT_HOST and DATABRICKS_INT_TOKEN to enable it."
