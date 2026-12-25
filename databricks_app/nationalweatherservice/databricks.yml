@@ -7,49 +7,67 @@
 # (static/build must be committed — the root .gitignore re-includes it).
 #
 # -----------------------------------------------------------------------------
-# COMPLETE INT DEPLOYMENT PROCESS — STEP BY STEP
-#
-# INT workspace : https://dbc-e58a1152-f5bc.cloud.databricks.com (id 7474648866387100)
-# INT app name  : nationalweatherservice
-# INT app URL   : https://nationalweatherservice-7474648866387100.aws.databricksapps.com
+# ALL DEPLOYMENT COMMANDS — DEV AND INT, STEP BY STEP
 # -----------------------------------------------------------------------------
-# Prerequisites
+# Prerequisites (both targets)
 #   P1. Frontend built and committed: if frontend/src changed, run
 #         `npm install && npm run build`, then commit static/build/ and
 #         push to main (Git is the only source the app reads).
-#   P2. An INT workspace PAT whose owner has CAN MANAGE on the app
-#         (INT workspace → Settings → Developer → Access tokens).
+#   P2. A PAT from the TARGET workspace whose owner has CAN MANAGE on the
+#         app (that workspace → Settings → Developer → Access tokens).
+#   P3. Run all commands from this directory (the bundle root).
 #
-# Steps 1–6 (run from this directory, i.e. the bundle root)
-#   1. Point the CLI at INT:
-#        export DATABRICKS_HOST=https://dbc-e58a1152-f5bc.cloud.databricks.com
-#        export DATABRICKS_TOKEN=<INT PAT>
-#   2. Validate the bundle:        databricks bundle validate --target int
-#   3. Create/update the app:      databricks bundle deploy --target int
-#      (first run creates the Git-backed app defined below; it does NOT
-#       start compute or ship code yet — continue with steps 4–5)
+# INT — https://dbc-e58a1152-f5bc.cloud.databricks.com (id 7474648866387100)
+#   app nationalweatherservice →
+#   https://nationalweatherservice-7474648866387100.aws.databricksapps.com
+#   1. export DATABRICKS_HOST=https://dbc-e58a1152-f5bc.cloud.databricks.com
+#      export DATABRICKS_TOKEN=<INT PAT>
+#   2. databricks bundle validate --target int
+#   3. databricks bundle deploy --target int
+#      (first run creates the Git-backed app defined below; it does NOT start
+#       compute or ship code yet — continue with steps 4–5)
 #   4. Start app compute:
-#        curl -sS -X POST -H "Authorization: Bearer $DATABRICKS_TOKEN" \
-#          "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice/start"
-#   5. Deploy the code from Git main:
-#        curl -sS -X POST -H "Authorization: Bearer $DATABRICKS_TOKEN" \
-#          -H "Content-Type: application/json" \
-#          "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice/deployments" \
-#          -d '{"git_source":{"branch":"main","source_code_path":"databricks_app/nationalweatherservice"}}'
-#   6. Verify — poll the deployment from step 5 until state SUCCEEDED,
+#      curl -sS -X POST -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+#        "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice/start"
+#   5. Deploy code from Git main:
+#      curl -sS -X POST -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+#        -H "Content-Type: application/json" \
+#        "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice/deployments" \
+#        -d '{"git_source":{"branch":"main","source_code_path":"databricks_app/nationalweatherservice"}}'
+#   6. Verify — poll the deployment_id from step 5 until state SUCCEEDED,
 #      then confirm app_status RUNNING:
-#        curl -sS -H "Authorization: Bearer $DATABRICKS_TOKEN" \
-#          "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice/deployments/<deployment_id>"
-#        curl -sS -H "Authorization: Bearer $DATABRICKS_TOKEN" \
-#          "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice"
+#      curl -sS -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+#        "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice/deployments/<deployment_id>"
+#      curl -sS -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+#        "$DATABRICKS_HOST/api/2.0/apps/nationalweatherservice"
 #
-# Alternative — GitHub Actions CI/CD (no local CLI needed):
-#   Every push to main runs .github/workflows/deploy-nationalweatherservice.yml;
-#   its deploy-int job performs steps 4–5 automatically. Requires repository
-#   secrets DATABRICKS_INT_HOST and DATABRICKS_INT_TOKEN (see cicd/README.md).
+# DEV — https://dbc-4059e6ec-5de5.cloud.databricks.com (id 7474653498328856)
+#   app nws-<your-user> (namespaced per developer, e.g. nws-srimantapal205) →
+#   https://nws-srimantapal205-7474653498328856.aws.databricksapps.com
+#   Same steps 1–6 with these substitutions:
+#      export DATABRICKS_HOST=https://dbc-4059e6ec-5de5.cloud.databricks.com
+#      export DATABRICKS_TOKEN=<DEV PAT>
+#      --target dev                                   (steps 2–3)
+#      /api/2.0/apps/nws-<your-user>/start           (step 4)
+#      /api/2.0/apps/nws-<your-user>/deployments     (step 5, same -d body)
+#      /api/2.0/apps/nws-<your-user>                 (step 6)
+#   Dev can also be deployed with no PAT from the workspace Deployments
+#   panel (dev target selected) — the panel runs steps 2–3 with your login.
+#   Note: the dev workspace also hosts the CI/CD-managed app
+#   `nationalweatherservice`
+#   (https://nationalweatherservice-7474653498328856.aws.databricksapps.com),
+#   deployed by the workflow below — NOT by this bundle's dev target.
 #
-# Dev target: identical flow with --target dev and the dev workspace host; the
-# dev app name is namespaced (nws-<user>) for isolated per-developer deploys.
+# CI/CD (no CLI needed) — every push to main runs
+#   .github/workflows/deploy-nationalweatherservice.yml, which deploys the
+#   `nationalweatherservice` app in BOTH workspaces (steps 4–5 automated):
+#     deploy     (DEV) : repository secrets DATABRICKS_HOST / DATABRICKS_TOKEN
+#     deploy-int (INT) : repository secrets DATABRICKS_INT_HOST / DATABRICKS_INT_TOKEN
+#   Local one-shot equivalent for either workspace (deploys the
+#   `nationalweatherservice` app from Git main and polls until SUCCEEDED):
+#     DATABRICKS_HOST=<host> DATABRICKS_TOKEN=<pat> \
+#       bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
+#   See cicd/README.md for secret setup.
 # =============================================================================
 
 bundle:
@@ -77,8 +95,7 @@ resources:
         source_code_path: databricks_app/nationalweatherservice
 
 targets:
-  # INT target — full step-by-step deployment process documented in the
-  # header above; stable app name (no per-developer prefix).
+  # INT target — commands in the header above; stable app name (no per-developer prefix).
   int:
     mode: production
     workspace:
@@ -89,6 +106,7 @@ targets:
         nationalweatherservice:
           name: nationalweatherservice
 
+  # DEV target — commands in the header above; app name namespaced per developer.
   dev:
     default: true
     mode: development
