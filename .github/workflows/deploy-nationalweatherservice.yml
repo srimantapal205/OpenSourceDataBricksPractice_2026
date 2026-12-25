@@ -45,10 +45,20 @@ jobs:
           SOURCE_CODE_PATH: databricks_app/nationalweatherservice
         run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
 
-      # These run only when the Dev deploy succeeded, i.e. exactly while the
-      # INT job (needs: deploy) sits waiting for reviewer approval. Each
-      # channel self-skips when its secrets are missing; continue-on-error
-      # keeps a notification outage from failing the deployment job.
+      # Notification steps run only when the Dev deploy succeeded. Each
+      # self-skips when its secrets are missing; continue-on-error keeps a
+      # notification outage from failing the deployment job.
+      - name: Slack notice (Dev deploy succeeded)
+        if: ${{ env.SLACK_WEBHOOK_URL != '' }}
+        continue-on-error: true
+        run: |
+          payload=$(printf '{"text":"NWS app: DEV deploy SUCCEEDED.\\nCommit: %s on main\\nApp: https://nationalweatherservice-7474653498328856.aws.databricksapps.com"}' \
+            "${GITHUB_SHA:0:7}")
+          curl -sS --max-time 15 -X POST -H 'Content-type: application/json' \
+            --data "$payload" "$SLACK_WEBHOOK_URL"
+
+      # Sent exactly while the INT job (needs: deploy) waits for reviewer
+      # approval.
       - name: Slack notice (INT awaiting approval)
         if: ${{ env.SLACK_WEBHOOK_URL != '' }}
         continue-on-error: true
@@ -96,6 +106,10 @@ jobs:
     env:
       DATABRICKS_INT_HOST: ${{ vars.DATABRICKS_HOST }}
       DATABRICKS_INT_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      # The INT success ping posts to the same Slack webhook; store
+      # SLACK_WEBHOOK_URL in the INT environment too (same value as Dev), or
+      # as a repository-level secret, which every job can read.
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -112,6 +126,17 @@ jobs:
           BRANCH: main
           SOURCE_CODE_PATH: databricks_app/nationalweatherservice
         run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
+
+      # Only fires when the INT deploy actually ran (not when it was skipped
+      # for missing environment values).
+      - name: Slack notice (INT deploy succeeded)
+        if: ${{ env.SLACK_WEBHOOK_URL != '' && env.DATABRICKS_INT_HOST != '' && env.DATABRICKS_INT_TOKEN != '' }}
+        continue-on-error: true
+        run: |
+          payload=$(printf '{"text":"NWS app: INT deploy SUCCEEDED.\\nCommit: %s on main\\nApp: https://nationalweatherservice-7474648866387100.aws.databricksapps.com"}' \
+            "${GITHUB_SHA:0:7}")
+          curl -sS --max-time 15 -X POST -H 'Content-type: application/json' \
+            --data "$payload" "$SLACK_WEBHOOK_URL"
 
       - name: Skip notice (INT secrets unset)
         if: ${{ env.DATABRICKS_INT_HOST == '' || env.DATABRICKS_INT_TOKEN == '' }}

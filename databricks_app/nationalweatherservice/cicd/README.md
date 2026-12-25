@@ -62,16 +62,21 @@ A second job, `deploy-int`, deploys the same Git source to the
 - Until the INT environment provides both values, the job skips with a notice
   and stays green; the Dev deploy is never blocked by INT configuration.
 
-## Notifications when INT awaits approval
+## Notifications
 
-After the Dev deploy succeeds (exactly while the INT job waits for reviewer
-approval), the `deploy` job sends a Slack message and an SMTP email. Both
-channels are optional, configured with secrets in the `Dev` environment, and
-each self-skips when its secrets are absent:
+Slack messages are posted at three points: when the Dev deploy succeeds, when
+the INT deploy is awaiting reviewer approval, and when the INT deploy succeeds.
+The optional SMTP email covers only the approval-pending point.
+
+`SLACK_WEBHOOK_URL` must be readable by both jobs: add it to the `Dev` **and**
+`INT` environments (same value), or store it once as a repository-level secret
+(Settings → Secrets and variables → Actions), which every job can read. The
+email secrets are only needed in the `Dev` environment. Every channel
+self-skips when its secrets are absent:
 
 | Secret                | Purpose                                                       |
 | --------------------- | ------------------------------------------------------------- |
-| `SLACK_WEBHOOK_URL`   | Slack Incoming Webhook URL (Slack → Apps → Incoming Webhooks) |
+| `SLACK_WEBHOOK_URL`   | Slack Incoming Webhook URL (Slack → Apps → Incoming Webhooks); Dev + INT environments or repository-level |
 | `MAIL_SERVER_ADDRESS` | SMTP host, e.g. `smtp.gmail.com`                              |
 | `MAIL_SERVER_PORT`    | SMTP port, e.g. `465` (TLS) or `587` (STARTTLS)               |
 | `MAIL_USERNAME`       | SMTP username (the sending mailbox)                           |
