@@ -14,6 +14,10 @@ jobs:
   deploy:
     name: Deploy Databricks App (Dev)
     runs-on: ubuntu-latest
+    # Credentials live in the GitHub 'Dev' environment:
+    #   variable DATABRICKS_HOST (workspace URL) + secret DATABRICKS_TOKEN (PAT).
+    # Declaring `environment:` is what makes them visible to this job.
+    environment: Dev
     concurrency:
       group: deploy-nationalweatherservice-dev
       cancel-in-progress: false
@@ -23,31 +27,35 @@ jobs:
 
       - name: Deploy app to Databricks
         env:
-          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
           APP_NAME: nationalweatherservice
           BRANCH: main
           SOURCE_CODE_PATH: databricks_app/nationalweatherservice
         run: bash databricks_app/nationalweatherservice/cicd/deploy_app.sh
 
-  # The `secrets` context is NOT allowed in step-level `if:` conditions, so the
-  # INT secrets are mapped to job-level env vars and the `if:` checks test the
-  # `env` context (which IS allowed there) for empty values.
+  # Credentials for INT live in the GitHub 'INT' environment under the SAME
+  # names as Dev: variable DATABRICKS_HOST (INT workspace URL) + secret
+  # DATABRICKS_TOKEN (INT PAT). The `secrets` context is NOT allowed in
+  # step-level `if:` conditions, so both are mapped to job-level env vars and
+  # the `if:` checks test the `env` context (which IS allowed there).
   deploy-int:
     name: Deploy Databricks App (INT)
     runs-on: ubuntu-latest
+    environment: INT
     concurrency:
       group: deploy-nationalweatherservice-int
       cancel-in-progress: false
     env:
-      DATABRICKS_INT_HOST: ${{ secrets.DATABRICKS_INT_HOST }}
-      DATABRICKS_INT_TOKEN: ${{ secrets.DATABRICKS_INT_TOKEN }}
+      DATABRICKS_INT_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_INT_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      # Runs only once both INT secrets exist; otherwise the next step prints
-      # a notice and the job ends green, so the Dev deploy is never blocked.
+      # Runs only once the INT environment provides both the host variable and
+      # the token secret; otherwise the next step prints a notice and the job
+      # ends green, so the Dev deploy is never blocked.
       - name: Deploy app to INT workspace
         if: ${{ env.DATABRICKS_INT_HOST != '' && env.DATABRICKS_INT_TOKEN != '' }}
         env:
