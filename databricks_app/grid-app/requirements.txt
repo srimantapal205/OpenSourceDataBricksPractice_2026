@@ -4,3 +4,4 @@ geonamescache==2.0.0
 cachetools==5.5.2
 gunicorn==23.0.0
 databricks-sql-connector==4.0.0
+databricks-sdk>=0.30.0
