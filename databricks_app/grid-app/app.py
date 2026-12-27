@@ -2,7 +2,7 @@ import os
 import sys
 import logging
 from databricks import sql
-from databricks.sdk import Config
+from databricks.sdk.core import Config
 from flask import Flask, jsonify, render_template
 
 DATABRICKS_APP_NAME = os.environ.get("DATABRICKS_APP_NAME", "grid-app")
