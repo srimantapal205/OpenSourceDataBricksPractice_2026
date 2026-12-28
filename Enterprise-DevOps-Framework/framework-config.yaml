@@ -1,0 +1,421 @@
+# ===========================================================================
+# ENTERPRISE DEVOPS FRAMEWORK - SINGLE MASTER CONFIGURATION
+# ===========================================================================
+# This is the ONE source of truth for the entire CI/CD platform.
+# The root pipeline (azure-pipelines.yml), the deployment matrix
+# (scripts/Generate-Matrix.ps1), the deployment engine
+# (scripts/Invoke-Deployment.ps1), the rollback engine
+# (scripts/Invoke-Rollback.ps1) and Terraform (via scripts/Generate-TfVars.ps1)
+# ALL read from this single file.
+#
+# To onboard a new environment, agent pool, technology or approval policy:
+#   1. Change ONLY this file.
+#   2. Run scripts/Validate-Config.py (CI runs it automatically).
+#   3. Commit - the pipeline fan-out regenerates itself from the config.
+#
+# RULES:
+#   - NEVER store credentials, secrets or connection strings here.
+#     Secrets live in Azure Key Vault and are referenced by name only.
+#   - Placeholders use <ANGLE_BRACKETS> and MUST be replaced per organization.
+#   - Every environment referenced by a technology MUST exist under
+#     `environments` (cross-references are validated in CI).
+# ===========================================================================
+
+metadata:
+  name: enterprise-devops-framework
+  version: "1.0.0"
+  description: >-
+    Config-driven, multi-technology, multi-environment CI/CD deployment
+    framework for Azure DevOps supporting Infrastructure, Data Engineering,
+    Database, BI and Application deployments through a single YAML file.
+  owner: platform-engineering
+  configSchemaVersion: "1.0"
+
+# ---------------------------------------------------------------------------
+# GLOBAL DEPLOYMENT POLICY
+# ---------------------------------------------------------------------------
+deployment:
+  # Immutable build artifact is produced ONCE and promoted untouched.
+  artifactPolicy: immutable-promotion
+  # Environments are deployed strictly in this order (validated in CI).
+  sequence: [dev, int, uat, prd]
+  # Fail fast: stop the whole release when any technology in an env fails.
+  failureStrategy: stop-on-first-failure
+  # Maximum minutes a single technology deployment may run before abort.
+  timeoutMinutesPerDeployment: 60
+  # Retention of deployment/rollback audit records (days).
+  auditRetentionDays: 400
+
+# ---------------------------------------------------------------------------
+# ENVIRONMENTS (DEV -> INT -> UAT -> PRD)
+# Every environment is fully isolated: own subscription/resource group,
+# service connection, Key Vault, Terraform state and agent pool.
+# ---------------------------------------------------------------------------
+environments:
+  dev:
+    displayName: Development
+    subscriptionId: <DEV_SUBSCRIPTION_ID>
+    resourceGroup: rg-enterprise-dev
+    location: eastus
+    keyVault: kv-enterprise-dev
+    # Service connection configured with Entra Workload Identity Federation (OIDC) - no secrets.
+    serviceConnection: sc-azure-dev
+    # Azure DevOps environment object (approvals/checks attach here).
+    adoEnvironment: env-dev
+    agentPool: DEV-Windows-Pool
+    terraform:
+      stateKey: enterprise/dev/terraform.tfstate
+      stateContainer: tfstate
+    variables:
+      sqlServerName: sql-enterprise-dev.database.windows.net
+      databricksWorkspaceUrl: https://adb-dev-<WORKSPACE_ID>.azuredatabricks.net
+      adlsAccountName: stenterprisedev
+      powerbiWorkspaceName: Enterprise-DEV
+    approvals:
+      # dev: fully automatic
+      type: automatic
+      approvers: []
+    gates:
+      smokeTestRequired: true
+
+  int:
+    displayName: Integration
+    subscriptionId: <INT_SUBSCRIPTION_ID>
+    resourceGroup: rg-enterprise-int
+    location: eastus
+    keyVault: kv-enterprise-int
+    serviceConnection: sc-azure-int
+    adoEnvironment: env-int
+    agentPool: INT-Windows-Pool
+    terraform:
+      stateKey: enterprise/int/terraform.tfstate
+      stateContainer: tfstate
+    variables:
+      sqlServerName: sql-enterprise-int.database.windows.net
+      databricksWorkspaceUrl: https://adb-int-<WORKSPACE_ID>.azuredatabricks.net
+      adlsAccountName: stenterpriseint
+      powerbiWorkspaceName: Enterprise-INT
+    approvals:
+      # int: automatic once DEV validation passed (pipeline dependency).
+      type: automatic-after-previous
+      approvers: []
+    gates:
+      smokeTestRequired: true
+
+  uat:
+    displayName: User Acceptance Test
+    subscriptionId: <UAT_SUBSCRIPTION_ID>
+    resourceGroup: rg-enterprise-uat
+    location: eastus
+    keyVault: kv-enterprise-uat
+    serviceConnection: sc-azure-uat
+    adoEnvironment: env-uat
+    agentPool: UAT-Windows-Pool
+    terraform:
+      stateKey: enterprise/uat/terraform.tfstate
+      stateContainer: tfstate
+    variables:
+      sqlServerName: sql-enterprise-uat.database.windows.net
+      databricksWorkspaceUrl: https://adb-uat-<WORKSPACE_ID>.azuredatabricks.net
+      adlsAccountName: stenterpriseuat
+      powerbiWorkspaceName: Enterprise-UAT
+    approvals:
+      # uat: QA approval gate on the Azure DevOps environment object.
+      type: manual
+      approvers: [<QA_APPROVER_GROUP>]
+      timeoutHours: 24
+    gates:
+      smokeTestRequired: true
+
+  prd:
+    displayName: Production
+    subscriptionId: <PRD_SUBSCRIPTION_ID>
+    resourceGroup: rg-enterprise-prd
+    location: eastus
+    keyVault: kv-enterprise-prd
+    serviceConnection: sc-azure-prd
+    adoEnvironment: env-prd
+    agentPool: PRD-Windows-Pool
+    terraform:
+      stateKey: enterprise/prd/terraform.tfstate
+      stateContainer: tfstate
+    variables:
+      sqlServerName: sql-enterprise-prd.database.windows.net
+      databricksWorkspaceUrl: https://adb-prd-<WORKSPACE_ID>.azuredatabricks.net
+      adlsAccountName: stenterpriseprd
+      powerbiWorkspaceName: Enterprise-PRD
+    approvals:
+      # prd: mandatory technical + business approval, separation of duties.
+      type: manual
+      approvers: [<TECH_APPROVER_GROUP>, <BUSINESS_APPROVER_GROUP>]
+      timeoutHours: 72
+      separationOfDuties: true
+    gates:
+      smokeTestRequired: true
+      changeTicketRequired: true
+
+# ---------------------------------------------------------------------------
+# SELF-HOSTED AGENT POOLS (Windows Server VM agents)
+# ---------------------------------------------------------------------------
+agentPools:
+  DEV-Windows-Pool:
+    os: windows-server-2022
+    vmSize: Standard_D4s_v5
+    minAgents: 1
+    maxAgents: 3
+    allowedWorkloads: [ci, non-prd-deploy]
+    # PR agents are isolated from production pools - untrusted PR code never runs on PRD agents.
+    runPullRequests: true
+  INT-Windows-Pool:
+    os: windows-server-2022
+    vmSize: Standard_D4s_v5
+    minAgents: 1
+    maxAgents: 3
+    allowedWorkloads: [non-prd-deploy]
+    runPullRequests: false
+  UAT-Windows-Pool:
+    os: windows-server-2022
+    vmSize: Standard_D4s_v5
+    minAgents: 1
+    maxAgents: 2
+    allowedWorkloads: [non-prd-deploy]
+    runPullRequests: false
+  PRD-Windows-Pool:
+    os: windows-server-2022
+    vmSize: Standard_D8s_v5
+    minAgents: 2
+    maxAgents: 5
+    allowedWorkloads: [prd-deploy]
+    runPullRequests: false
+    hardening: production-isolated
+  Terraform-Pool:
+    os: windows-server-2022
+    vmSize: Standard_D4s_v5
+    minAgents: 1
+    maxAgents: 3
+    allowedWorkloads: [terraform]
+    runPullRequests: false
+
+# ---------------------------------------------------------------------------
+# TECHNOLOGIES
+# Each entry becomes one row in the dynamic deployment matrix, for every
+# environment in deployment.sequence. The generic template + generic engine
+# execute these - no technology has its own pipeline code.
+# ---------------------------------------------------------------------------
+technologies:
+  infrastructure:
+    displayName: Azure Infrastructure (Terraform)
+    category: infrastructure
+    repository: <INFRA_REPOSITORY_NAME>
+    agentPool: Terraform-Pool
+    enabled: true
+    build:
+      steps:
+        - terraform-fmt
+        - terraform-validate
+        - tflint
+        - tfsec
+      artifact: terraform-plan
+    deploy:
+      # Exact reviewed plan is applied - never a re-planned one.
+      applyReviewedPlanOnly: true
+      preValidation: terraform plan -detailed-exitcode
+      command: terraform apply -auto-approve <PLAN_FILE>
+      postValidation: terraform show + drift check
+      smokeTest: scripts/invoke-drift-check
+    rollback:
+      strategy: revert-and-replan
+      steps: [revert-commit, generate-new-plan, review-plan, apply-corrective-plan]
+
+  datafactory:
+    displayName: Azure Data Factory
+    category: data-engineering
+    repository: <DATA_ENGINEERING_REPOSITORY_NAME>
+    agentPool: DEV-Windows-Pool
+    enabled: true
+    build:
+      steps: [npm-validate-adf, arm-template-build]
+      artifact: adf-arm-template
+    deploy:
+      preValidation: validate-arm-template
+      command: az datafactory create/update via ARM
+      postValidation: trigger-validation-run
+      smokeTest: adf-pipeline-test-run
+    rollback:
+      strategy: redeploy-previous-artifact
+      steps: [fetch-previous-arm-artifact, redeploy, verify-triggers]
+
+  databricks:
+    displayName: Azure Databricks (Bundles + Lakeflow)
+    category: data-engineering
+    repository: <DATA_ENGINEERING_REPOSITORY_NAME>
+    agentPool: DEV-Windows-Pool
+    enabled: true
+    build:
+      steps: [bundle-validate, databricks-connectivity-test]
+      artifact: databricks-bundle
+    deploy:
+      preValidation: databricks bundle validate
+      command: databricks bundle deploy --target <ENV>
+      postValidation: bundle-deployment-status
+      smokeTest: lakeflow-pipeline-smoke
+    rollback:
+      strategy: redeploy-previous-bundle
+      steps: [list-bundle-versions, select-previous, redeploy, verify]
+
+  sql:
+    displayName: Azure SQL Database (DACPAC + migrations)
+    category: database-engineering
+    repository: <DATABASE_ENGINEERING_REPOSITORY_NAME>
+    agentPool: DEV-Windows-Pool
+    enabled: true
+    build:
+      steps: [sqlbuild-dacpac, sql-unit-tests, tsqlt]
+      artifact: database-dacpac
+    deploy:
+      preValidation: sqlpackage-validate
+      command: sqlpackage /Action:Publish
+      postValidation: post-deploy-sql-tests
+      smokeTest: connectivity-and-procs
+    rollback:
+      strategy: backup-restore-migration
+      steps: [pre-deploy-backup, export-point-in-time, run-down-migrations, verify-schema]
+
+  powerbi:
+    displayName: Power BI (semantic models + reports)
+    category: business-intelligence
+    repository: <BI_ENGINEERING_REPOSITORY_NAME>
+    agentPool: DEV-Windows-Pool
+    enabled: true
+    build:
+      steps: [pbit-compile, best-practice-analyzer]
+      artifact: powerbi-pbip
+    deploy:
+      preValidation: semantic-model-validate
+      command: Power BI REST deployment pipeline promote
+      postValidation: dataset-refresh-check
+      smokeTest: report-render-check
+    rollback:
+      strategy: redeploy-previous-artifact
+      steps: [fetch-previous-pbip, redeploy, verify-refresh]
+
+  applications:
+    displayName: Applications (Functions, .NET, Python, APIs)
+    category: application-engineering
+    repository: <APPLICATION_ENGINEERING_REPOSITORY_NAME>
+    agentPool: DEV-Windows-Pool
+    enabled: true
+    build:
+      steps: [dotnet-build, python-build, unit-tests, integration-tests]
+      artifact: app-package
+    deploy:
+      preValidation: package-signature-check
+      command: az functionapp/webapp deploy (slot swap for PRD)
+      postValidation: health-endpoint-check
+      smokeTest: health-probe + api-contract-test
+    rollback:
+      strategy: slot-swap-or-previous-package
+      steps: [swap-deployment-slots, or redeploy-previous-immutable-package, health-verify]
+
+  adls:
+    displayName: ADLS Gen2 Storage & Data
+    category: infrastructure
+    repository: <INFRA_REPOSITORY_NAME>
+    agentPool: DEV-Windows-Pool
+    enabled: true
+    build:
+      steps: [container-validation, lifecycle-policy-lint]
+      artifact: none
+    deploy:
+      preValidation: az storage container policy check
+      command: az storage container/policy updates
+      postValidation: storage-availability-check
+      smokeTest: read-write-roundtrip
+    rollback:
+      strategy: versioning-soft-delete-recovery
+      steps: [enable-versioning, soft-delete-restore, backup-recovery-if-configured]
+
+# ---------------------------------------------------------------------------
+# CI QUALITY GATES (run for every technology repo on PR + main)
+# ---------------------------------------------------------------------------
+ci:
+  triggerBranches: [main, develop]
+  prTrigger: true
+  steps:
+    - checkout
+    - dependency-install
+    - code-formatting
+    - static-code-analysis
+    - unit-testing
+    - integration-testing
+    - security-vulnerability-scanning
+    - terraform-validation
+    - sql-validation
+    - python-validation
+    - application-build
+    - artifact-packaging
+    - artifact-publishing
+
+# ---------------------------------------------------------------------------
+# SECURITY
+# ---------------------------------------------------------------------------
+security:
+  authentication:
+    method: entra-workload-identity-federation
+    oidc: true
+    separatePlanAndApplyIdentities: true
+  secretManagement:
+    provider: azure-key-vault
+    storeSecretsInRepo: false
+    leakDetection: enabled
+  scanners:
+    staticCodeAnalysis: [sonarqube]
+    dependencyScanning: [dependency-check, pip-audit, npm-audit]
+    secretScanning: [gitleaks]
+    iacScanning: [tfsec, checkov]
+  branchProtection:
+    requiredReviewers: 2
+    requireLinkedWorkItem: true
+    enforceForAdmins: true
+    blockForcePush: true
+  auditLogging:
+    enabled: true
+    sources: [azure-devops-pipeline-logs, entra-id-audit-logs, key-vault-diagnostics, azure-monitor]
+
+# ---------------------------------------------------------------------------
+# MONITORING & AUDIT
+# ---------------------------------------------------------------------------
+monitoring:
+  azureMonitorEnabled: true
+  logAnalyticsWorkspaceId: <LOG_ANALYTICS_WORKSPACE_ID>
+  applicationInsights: [<APP_INSIGHTS_NAME>]
+  # Fields captured for EVERY deployment record (Kusto table: DeploymentAudit_CL).
+  auditFields:
+    - pipelineId
+    - buildId
+    - releaseId
+    - commitSha
+    - artifactVersion
+    - environment
+    - technology
+    - deploymentIdentity
+    - approver
+    - startTime
+    - completionTime
+    - status
+  alerting:
+    failedDeployment: immediate
+    rollbackExecuted: immediate
+    driftDetected: daily
+
+# ---------------------------------------------------------------------------
+# TERRAFORM BACKEND (Azure Storage remote state, AAD auth via OIDC)
+# ---------------------------------------------------------------------------
+terraform:
+  version: "1.9.5"
+  backendType: azurerm
+  resourceGroupName: rg-terraform-state
+  storageAccountName: <TF_STATE_STORAGE_ACCOUNT>
+  useAzureAdAuth: true          # OIDC - no storage keys in pipeline
+  planArtifact: terraform-plan  # ADO pipeline artifact name carrying reviewed plans
+  sensitiveOutputsMasked: true

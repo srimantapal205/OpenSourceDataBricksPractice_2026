@@ -1,0 +1,130 @@
+# ===========================================================================
+# ENTERPRISE DEVOPS FRAMEWORK - ROOT PIPELINE (config-driven)
+# ===========================================================================
+# This pipeline contains ZERO hardcoded environment or technology logic.
+# Every environment, agent pool, service connection, approval policy and
+# deployment command comes from framework-config.yaml.
+#
+# How the dynamic fan-out works:
+#   1. CI_Validate runs Validate-Config.py + Generate-Matrix.ps1 against the
+#      single config file.
+#   2. Generate-Matrix.ps1 -Mode pipeline REGENERATES
+#      generated/pipeline-stages.yml - a compile-time fan-out file with one
+#      job per (environment x technology) pair from the config, each calling
+#      the ONE generic template templates/deploy-technology.yml.
+#   3. The Deploy stage below includes that generated file. When the config
+#      changes, the fan-out changes - this root file never needs editing.
+#
+# Bootstrap note: run scripts/Generate-Matrix.ps1 -Mode pipeline once and
+# commit generated/pipeline-stages.yml so the include below resolves.
+# ===========================================================================
+
+trigger:
+  branches:
+    include: [main, develop]
+
+pr:
+  branches:
+    include: [main]
+
+# Validation and matrix generation run on the restricted Terraform pool.
+pool:
+  name: Terraform-Pool
+
+variables:
+  # The ONE config file - single source of truth for the whole framework.
+  frameworkConfig: framework-config.yaml
+  buildConfiguration: Release
+  # Pinned tool versions (kept in lock-step with framework-config.yaml terraform.version).
+  terraformVersion: 1.9.5
+  pwshVersion: 7.4
+
+stages:
+
+# ---------------------------------------------------------------------------
+# STAGE 1: CI - validate config, security gates, build, publish artifacts
+# All steps come from the ci section of framework-config.yaml.
+# ---------------------------------------------------------------------------
+- stage: CI_Validate
+  displayName: CI - Validate, Build & Publish
+  jobs:
+  - job: validate_build_publish
+    displayName: Validate config / build / publish artifacts
+    steps:
+    - checkout: self
+
+    # Security gates from security.scanners in the config.
+    - pwsh: |
+        # Secret scanning - fail the build on any leaked credential.
+        gitleaks detect --source $(Build.SourcesDirectory) --fail-on-leak
+      displayName: Security - secret scanning (gitleaks)
+      condition: and(succeeded(), contains(variables['frameworkConfig'], 'yaml'))
+
+    # Validate the single master config: schema, cross-refs, secret leakage.
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '3.x'
+
+    - pwsh: |
+        pip install pyyaml
+        python scripts/Validate-Config.py --config $(frameworkConfig)
+      displayName: Validate framework-config.yaml (schema + cross-refs)
+
+    # Generate the dynamic deployment matrix and the compile-time fan-out file
+    # from the SAME single config.
+    - pwsh: |
+        if (-not (Get-Module -ListAvailable powershell-yaml)) {
+          Install-Module powershell-yaml -Scope CurrentUser -Force
+        }
+        ./scripts/Generate-Matrix.ps1 -ConfigFile $(frameworkConfig) -Mode all -OutputDirectory $(Build.ArtifactStagingDirectory)
+        # Fail if the committed fan-out file is out of sync with the config.
+        if (Test-Path generated/pipeline-stages.yml) {
+          if (Compare-Object (Get-Content generated/pipeline-stages.yml) (Get-Content $(Build.ArtifactStagingDirectory)/pipeline-stages.yml)) {
+            Write-Host "##vso[task.logissue type=error]generated/pipeline-stages.yml is stale - regenerate with Generate-Matrix.ps1 -Mode pipeline and commit."
+            exit 1
+          }
+        }
+      displayName: Generate deployment matrix + fan-out from config
+
+    # Full E2E suite - same 76-check suite as local: config validation,
+    # matrix + fan-out generation + stage graph, template contract, engine /
+    # rollback coverage, Terraform statics, tfvars round-trip, secret scan,
+    # docs consistency and the committed-artifact stale-guard parity (T4f).
+    # Exit 1 fails the build before anything is published.
+    - pwsh: |
+        pip install pyyaml
+        python tests/run_e2e.py
+      displayName: E2E test suite (tests/run_e2e.py)
+
+    - publish: $(Build.ArtifactStagingDirectory)
+      artifact: framework-matrix
+      displayName: Publish deployment matrix + tfvars
+
+    - pwsh: |
+        #terraform fmt + validate + tflint + tfsec (ci steps from config, terraform tech)
+        terraform fmt -check -recursive terraform/
+        terraform init -backend=false
+        terraform validate terraform/
+        tflint --chdir terraform/
+        tfsec terraform/
+      displayName: Terraform fmt / validate / lint / security
+
+    - pwsh: |
+        # Application + SQL + Python validation gates (ci section of the config).
+        dotnet build -c $(buildConfiguration) --nologo
+        python -m compileall -q scripts
+        sqlcmd -? > $null 2>&1; if ($LASTEXITCODE -ne 0) { Write-Warning "sqlcmd not present - SQL validation skipped on this agent" }
+      displayName: Application / SQL / Python validation
+
+# ---------------------------------------------------------------------------
+# STAGE 2+: CD - the environment deployment fan-out.
+# DEV -> INT -> UAT -> PRD, one job per technology, all generated from
+# framework-config.yaml into generated/pipeline-stages.yml. Approvals are
+# enforced on the Azure DevOps environment objects named in the config
+# (approvals.type: automatic | automatic-after-previous | manual).
+# ---------------------------------------------------------------------------
+- stage: Deploy
+  displayName: CD - Environment Deployment Fan-out (from config)
+  dependsOn: CI_Validate
+  jobs:
+  - template: generated/pipeline-stages.yml

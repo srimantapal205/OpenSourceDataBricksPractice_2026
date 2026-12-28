@@ -1,0 +1,147 @@
+# ===========================================================================
+# GENERIC DEPLOYMENT JOB TEMPLATE - the only deployment logic in the platform
+# ===========================================================================
+# One template serves EVERY technology and EVERY environment.
+# All values arrive as parameters, populated by generated/pipeline-stages.yml
+# which Generate-Matrix.ps1 emits from framework-config.yaml.
+#
+# Lifecycle (per config deploy section):
+#   preValidation -> deployment -> postValidation -> smokeTest -> audit
+#   on failure: Invoke-Rollback.ps1 runs the technology's rollback strategy
+#   from the config (rollback.strategy / rollback.steps).
+# ===========================================================================
+
+parameters:
+- name: environment            # dev | int | uat | prd (key in config environments)
+  type: string
+- name: adoEnvironment         # approvals/checks attach to this ADO environment
+  type: string
+- name: serviceConnection      # OIDC (workload identity federation) connection
+  type: string
+- name: agentPool
+  type: string
+- name: technology            # technology key from config technologies
+  type: string
+- name: technologyDisplayName
+  type: string
+- name: category              # infrastructure | data-engineering | ...
+  type: string
+- name: deployTimeoutMinutes  # from deployment.timeoutMinutesPerDeployment
+  type: number
+  default: 60
+- name: autoRollback           # from rollback policy (prd usually manual)
+  type: boolean
+  default: false
+- name: requiresTerraformPlanArtifact
+  type: boolean
+  default: false
+- name: smokeTestRequired      # from environments.<env>.gates
+  type: boolean
+  default: true
+
+jobs:
+- deployment: deploy_${{ parameters.environment }}_${{ parameters.technology }}
+  displayName: ${{ parameters.technologyDisplayName }} - ${{ parameters.environment }}
+  # Approval gate + protected resource checks are enforced here.
+  environment: ${{ parameters.adoEnvironment }}
+  pool:
+    name: ${{ parameters.agentPool }}
+  timeoutInMinutes: ${{ parameters.deployTimeoutMinutes }}
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - checkout: self
+
+        # Immutable artifacts - the same artifact promoted across all environments.
+        - download: current
+          artifact: framework-matrix
+          displayName: Download matrix + tfvars
+
+        - task: DownloadPipelineArtifact@2
+          condition: ${{ parameters.requiresTerraformPlanArtifact }}
+          displayName: Download reviewed terraform plan
+          inputs:
+            buildType: current
+            artifactName: terraform-plan
+            targetPath: $(Pipeline.Workspace)/terraform-plan
+
+        # OIDC auth: federated credential - NO secrets in variables or YAML.
+        - task: AzureCLI@2
+          displayName: Pre-deployment validation
+          inputs:
+            azureSubscription: ${{ parameters.serviceConnection }}
+            addSpnToEnvironment: true
+            scriptType: pscore
+            scriptLocation: inlineScript
+            inlineScript: |
+              ./scripts/Invoke-Deployment.ps1 `
+                -ConfigFile $(frameworkConfig) `
+                -Environment ${{ parameters.environment }} `
+                -Technology ${{ parameters.technology }} `
+                -Phase preValidation `
+                -WorkspaceDir "$(Pipeline.Workspace)"
+
+        - task: AzureCLI@2
+          displayName: Deploy ${{ parameters.technologyDisplayName }} to ${{ parameters.environment }}
+          inputs:
+            azureSubscription: ${{ parameters.serviceConnection }}
+            addSpnToEnvironment: true
+            scriptType: pscore
+            scriptLocation: inlineScript
+            inlineScript: |
+              ./scripts/Invoke-Deployment.ps1 `
+                -ConfigFile $(frameworkConfig) `
+                -Environment ${{ parameters.environment }} `
+                -Technology ${{ parameters.technology }} `
+                -Phase deploy `
+                -WorkspaceDir "$(Pipeline.Workspace)"
+
+        - task: AzureCLI@2
+          displayName: Post-deployment validation + smoke test
+          condition: and(succeeded(), eq(${{ parameters.smokeTestRequired }}, true))
+          inputs:
+            azureSubscription: ${{ parameters.serviceConnection }}
+            addSpnToEnvironment: true
+            scriptType: pscore
+            scriptLocation: inlineScript
+            inlineScript: |
+              ./scripts/Invoke-Deployment.ps1 `
+                -ConfigFile $(frameworkConfig) `
+                -Environment ${{ parameters.environment }} `
+                -Technology ${{ parameters.technology }} `
+                -Phase postValidation `
+                -WorkspaceDir "$(Pipeline.Workspace)"
+              ./scripts/Invoke-Deployment.ps1 `
+                -ConfigFile $(frameworkConfig) `
+                -Environment ${{ parameters.environment }} `
+                -Technology ${{ parameters.technology }} `
+                -Phase smokeTest `
+                -WorkspaceDir "$(Pipeline.Workspace)"
+
+        # Technology-specific recovery - strategy comes from the config.
+        - task: AzureCLI@2
+          displayName: Rollback on failure (${{ parameters.technology }})
+          condition: and(failed(), eq(${{ parameters.autoRollback }}, true))
+          inputs:
+            azureSubscription: ${{ parameters.serviceConnection }}
+            addSpnToEnvironment: true
+            scriptType: pscore
+            scriptLocation: inlineScript
+            inlineScript: |
+              ./scripts/Invoke-Rollback.ps1 `
+                -ConfigFile $(frameworkConfig) `
+                -Environment ${{ parameters.environment }} `
+                -Technology ${{ parameters.technology }} `
+                -Reason "Deployment failed in pipeline $(Build.BuildId)"
+
+        # Audit record: all monitoring.auditFields captured for every deployment.
+        - pwsh: |
+            ./scripts/Invoke-Deployment.ps1 `
+              -ConfigFile $(frameworkConfig) `
+              -Environment ${{ parameters.environment }} `
+              -Technology ${{ parameters.technology }} `
+              -Phase audit `
+              -WorkspaceDir "$(Pipeline.Workspace)"
+          displayName: Write deployment audit record
+          condition: always()
