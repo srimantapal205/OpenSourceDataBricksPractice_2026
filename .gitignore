@@ -222,3 +222,8 @@ __marimo__/
 # and line 11's 'build/' pattern would otherwise exclude it.
 !databricks_app/nationalweatherservice/static/build/
 !databricks_app/nationalweatherservice/static/build/**
+
+# EDSUS grid app: same reason as above — the compiled frontend must ship
+# with Git-backed app deployments.
+!databricks_app/edsusgridservice/static/build/
+!databricks_app/edsusgridservice/static/build/**
